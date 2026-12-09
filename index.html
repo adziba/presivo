@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>PRESIVO - Presensi Digital & Geofencing</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg-deep: #060913;
+      --card-bg: rgba(255, 255, 255, 0.98);
+      --primary: #0f172a;
+      --gold: #d97706;
+      --emerald: #059669;
+      --accent-blue: #2563eb;
+      --danger: #dc2626;
+      --border-color: rgba(217, 119, 6, 0.25);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; margin: 0; padding: 0; overflow-x: hidden; font-family: 'Plus Jakarta Sans', sans-serif; color: #1e293b; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #1e293b 0%, var(--bg-deep) 100%);
+      display: flex; justify-content: center; align-items: flex-start; min-height: 100vh;
+    }
+    .container {
+      width: 100%; min-height: 100vh; background: var(--card-bg);
+      padding: 24px 20px; display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.7); border: 1.5px solid var(--border-color);
+    }
+    @media (min-width: 600px) {
+      .container { width: 520px; min-height: auto; border-radius: 32px; margin: 24px auto; padding: 34px; }
+    }
+    .brand-header { text-align: center; position: relative; }
+    .admin-shortcut {
+      position: absolute; top: 0; right: 0; background: #f1f5f9; color: #475569;
+      padding: 7px 11px; border-radius: 12px; font-size: 11px; font-weight: 700; text-decoration: none; border: 1px solid #cbd5e1;
+    }
+    .brand-logo {
+      width: 76px; height: 76px; object-fit: contain; border-radius: 22px;
+      box-shadow: 0 12px 28px rgba(217, 119, 6, 0.3); border: 2px solid var(--gold); margin-bottom: 10px; background: #fff;
+    }
+    .brand-header h2 { margin: 0; font-size: 25px; font-weight: 800; color: var(--primary); letter-spacing: 1.5px; }
+    .brand-header p { margin: 3px 0 0 0; font-size: 11px; color: var(--gold); font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; }
+
+    .live-clock-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: white;
+      border-radius: 20px; padding: 14px; text-align: center; margin: 14px 0; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    }
+    #liveDate { font-size: 11px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+    #liveTime { font-size: 30px; font-weight: 800; color: #ffffff; margin-top: 2px; letter-spacing: 1.5px; }
+
+    .map-wrapper {
+      border-radius: 18px; overflow: hidden; border: 1.5px solid #cbd5e1; margin-bottom: 14px; position: relative;
+    }
+    #map { height: 155px; width: 100%; z-index: 1; }
+    .gps-badge {
+      background: rgba(15, 23, 42, 0.88); color: white; font-size: 11px; font-weight: 600;
+      padding: 7px 12px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .badge-in { color: #34d399; font-weight: 800; }
+    .badge-out { color: #f87171; font-weight: 800; }
+
+    .schedule-info-badge {
+      background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 14px; padding: 10px 14px; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #b45309; font-weight: 700;
+    }
+    .notification-box {
+      padding: 12px 14px; border-radius: 14px; font-size: 12.5px; margin-bottom: 14px;
+      display: flex; align-items: flex-start; gap: 10px; font-weight: 600; line-height: 1.45;
+    }
+    .notif-info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; border-left: 4px solid var(--accent-blue); }
+    .notif-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; border-left: 4px solid var(--emerald); }
+    .notif-warning { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-left: 4px solid var(--gold); }
+
+    .form-group { margin-bottom: 14px; }
+    label { display: block; margin-bottom: 5px; font-weight: 700; font-size: 12.5px; color: #334155; }
+    select, input[type="file"], input[type="password"] {
+      width: 100%; padding: 13px 15px; border: 1.5px solid #cbd5e1; border-radius: 14px;
+      font-size: 13.5px; font-family: inherit; background: #f8fafc; color: #1e293b; font-weight: 600;
+    }
+    .user-active-box {
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); padding: 12px 15px; border-radius: 14px; margin-bottom: 14px;
+      border: 1.5px solid #a7f3d0; display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+    }
+    .user-active-box b { color: #065f46; }
+
+    .camera-box {
+      background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 16px; padding: 12px; text-align: center; margin-bottom: 14px;
+    }
+    video, #selfiePreview {
+      width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; display: none; background: #000;
+    }
+    .btn-cam {
+      background: #0f172a; color: white; border: none; padding: 10px 16px; border-radius: 12px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+
+    .button-row { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-action {
+      flex: 1; padding: 15px; border: none; border-radius: 15px; font-weight: 700; font-size: 14px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px; color: white; transition: 0.2s;
+    }
+    .btn-action:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-masuk { background: linear-gradient(135deg, #059669 0%, #047857 100%); box-shadow: 0 8px 18px rgba(5, 150, 105, 0.25); }
+    .btn-pulang { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow: 0 8px 18px rgba(37, 99, 235, 0.25); }
+
+    .btn-secondary {
+      width: 100%; background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1;
+      padding: 13px; border-radius: 14px; font-weight: 700; cursor: pointer; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .support-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .btn-support {
+      background: #f8fafc; color: #475569; border: 1.5px solid #cbd5e1; padding: 11px; border-radius: 14px;
+      font-weight: 700; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-whatsapp-full {
+      grid-column: span 2; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); color: #15803d; border: 1.5px solid #bbf7d0;
+      padding: 12px; border-radius: 14px; font-weight: 700; font-size: 12.5px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;
+    }
+    .btn-warning { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; font-size: 11px; padding: 5px 10px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+
+    #infoBox { margin-top: 14px; padding: 14px; border-radius: 14px; text-align: center; font-weight: 600; font-size: 12.5px; display: none; line-height: 1.5; }
+    .success { background: #ecfdf5; color: #065f46; border: 1.5px solid #a7f3d0; }
+    .error { background: #fef2f2; color: #991b1b; border: 1.5px solid #fecaca; }
+
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(6px); z-index: 1000; justify-content: center; align-items: center; padding: 18px;
+    }
+    .modal-content { background: #ffffff; width: 100%; max-width: 440px; border-radius: 24px; padding: 22px; box-shadow: 0 25px 50px rgba(0,0,0,0.35); border: 1px solid var(--gold); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px; }
+    .modal-header h3 { margin: 0; font-size: 16px; color: var(--primary); }
+    .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #64748b; }
+
+    .app-footer { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 18px; font-weight: 700; border-top: 1.5px solid #f1f5f9; padding-top: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: center; }
+    th { background: var(--primary); color: white; }
+  </style>
+</head>
+<body onload="initApp()">
+  <div class="container">
+    <div>
+      <div class="brand-header">
+        <a href="admin.html" class="admin-shortcut"><i class="fa-solid fa-shield-halved"></i> Admin</a>
+        <img id="appLogo" src="" alt="Logo" class="brand-logo">
+        <h2 id="appTitle">PRESIVO</h2>
+        <p id="appSubtitle">Presensi Digital Pegawai</p>
+      </div>
+
+      <div class="live-clock-card">
+        <div id="liveDate">Memuat Tanggal...</div>
+        <div id="liveTime">00:00:00</div>
+      </div>
+
+      <div class="map-wrapper">
+        <div id="map"></div>
+        <div class="gps-badge">
+          <span id="gpsStatusText"><i class="fa-solid fa-satellite-dish fa-spin"></i> Mencari sinyal GPS...</span>
+          <button onclick="refreshLokasiGPS()" style="background:none; border:none; color:#fbbf24; font-weight:700; cursor:pointer; font-size:11px;">
+            <i class="fa-solid fa-rotate"></i> Refresh
+          </button>
+        </div>
+      </div>
+
+      <div class="schedule-info-badge">
+        <span><i class="fa-solid fa-business-time" style="color:var(--gold);"></i> Jam Kerja:</span>
+        <span id="teksJamKerja"><b>Memuat jadwal...</b></span>
+      </div>
+
+      <div id="notifBox" class="notification-box notif-info">
+        <i class="fa-solid fa-bell"></i>
+        <span id="notifText">Menghubungkan ke server database...</span>
+      </div>
+
+      <div class="form-group" id="sectionPilihGuru">
+        <label><i class="fa-solid fa-user-pen"></i> Pilih Nama Pegawai:</label>
+        <select id="pilihanGuru" onchange="simpanPilihanGuru()">
+          <option value="">-- Memuat Daftar Pegawai... --</option>
+        </select>
+      </div>
+
+      <div id="sectionGuruAktif" class="user-active-box" style="display:none;">
+        <div><i class="fa-solid fa-circle-check" style="color:var(--emerald);"></i> <b>Aktif:</b> <span id="namaGuruAktif"></span></div>
+        <button class="btn-warning" onclick="gantiAkun()">Ganti</button>
+      </div>
+
+      <div id="formAbsenDiv">
+        <div class="form-group">
+          <label><i class="fa-solid fa-clipboard-list"></i> Keterangan / Status Kehadiran:</label>
+          <select id="keteranganKhusus" onchange="cekTampilanBukti()">
+            <option value="Tepat Waktu">Hadir Normal (Wajib di Radius Lokasi)</option>
+            <option value="Tugas Luar Kota">Tugas Luar / Dinas Luar (Bebas Radius)</option>
+            <option value="Izin">Izin / Sakit / Keperluan Lain (Bebas Radius)</option>
+          </select>
+        </div>
+
+        <div class="camera-box" id="boxKamera">
+          <label style="margin-bottom:8px;"><i class="fa-solid fa-camera"></i> Swafoto Kehadiran (Live Camera Watermark)</label>
+          <video id="videoSelfie" autoplay playsinline></video>
+          <img id="selfiePreview" alt="Hasil Selfie">
+          <canvas id="canvasWatermark" style="display:none;"></canvas>
+          <div style="margin-top:8px; display:flex; gap:8px; justify-content:center;">
+            <button type="button" class="btn-cam" id="btnBukaKamera" onclick="mulaiKamera()">
+              <i class="fa-solid fa-video"></i> Buka Kamera
+            </button>
+            <button type="button" class="btn-cam" id="btnAmbilFoto" onclick="ambilFotoSelfie()" style="display:none; background:#059669;">
+              <i class="fa-solid fa-camera-retro"></i> Jepret Foto
+            </button>
+            <button type="button" class="btn-cam" id="btnUlangFoto" onclick="mulaiKamera()" style="display:none; background:#d97706;">
+              <i class="fa-solid fa-rotate-left"></i> Foto Ulang
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group" id="boxUploadSurat" style="display:none;">
+          <label><i class="fa-solid fa-file-pdf"></i> Unggah Surat Tugas / Surat Izin (Foto/PDF):</label>
+          <input type="file" id="fileBukti" accept="image/*,application/pdf">
+        </div>
+
+        <div class="button-row">
+          <button id="btnMasuk" class="btn-action btn-masuk" onclick="kirimAbsensi('Masuk')">
+            <i class="fa-solid fa-right-to-bracket"></i> Absen Masuk
+          </button>
+          <button id="btnPulang" class="btn-action btn-pulang" onclick="kirimAbsensi('Pulang')">
+            <i class="fa-solid fa-right-from-bracket"></i> Absen Pulang
+          </button>
+        </div>
+
+        <button class="btn-secondary" onclick="bukaModalPin('riwayat')">
+          <i class="fa-solid fa-chart-pie"></i> Lihat Riwayat & Jam Absen Saya
+        </button>
+
+        <div class="support-grid">
+          <button class="btn-support" onclick="bukaModalPin('rekapBulanan')">
+            <i class="fa-solid fa-calendar-days" style="color:var(--emerald);"></i> Rekap 1 Bulan
+          </button>
+          <button class="btn-support" onclick="bukaModalPanduan()">
+            <i class="fa-solid fa-circle-question" style="color:var(--accent-blue);"></i> Panduan
+          </button>
+          <a id="linkWhatsapp" href="#" target="_blank" class="btn-whatsapp-full">
+            <i class="fa-brands fa-whatsapp" style="font-size: 16px;"></i> Hubungi Pusat Bantuan / Admin
+          </a>
+        </div>
+      </div>
+
+      <div id="modalPinDiv" style="display:none; margin-top: 14px; padding: 20px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 18px;">
+        <h3 style="margin-top:0; font-size:14px;"><i class="fa-solid fa-lock"></i> Masukkan PIN Keamanan Pegawai</h3>
+        <div class="form-group"><input type="password" id="pinRekap" placeholder="Masukkan PIN Anda (Default: 1234)"></div>
+        <button onclick="verifikasiPinDanBukaMenu()" class="btn-action btn-pulang" style="width:100%;">Buka Menu</button>
+        <button class="btn-secondary" onclick="tutupModalPin()">Batal</button>
+      </div>
+
+      <div id="rekapBulananDiv" style="display:none; margin-top: 14px;">
+        <h3 style="font-size: 15px;"><i class="fa-solid fa-calendar-days"></i> Rekap Kehadiran 1 Bulan</h3>
+        <div class="form-group" style="display: flex; gap: 8px;">
+          <select id="pilihBulanRekap" style="flex:1;">
+            <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option>
+            <option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option>
+            <option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+          </select>
+          <select id="pilihTahunRekap" style="width: 90px;">
+            <option value="2026" selected>2026</option><option value="2027">2027</option><option value="2025">2025</option>
+          </select>
+          <button class="btn-action btn-pulang" onclick="muatDataRekapBulanan()" style="padding: 10px 14px; flex:0;">Cari</button>
+        </div>
+        <div id="tabelRekapBulananContainer">Memuat...</div>
+        <button class="btn-secondary" onclick="tutupRekapBulanan()">Kembali</button>
+      </div>
+
+      <div id="rekapMandiriDiv" style="display:none; margin-top: 14px;">
+        <h3 style="font-size: 15px;"><i class="fa-solid fa-history"></i> Riwayat Kehadiran Bulan Ini</h3>
+        <div id="tabelRiwayatContainer">Memuat...</div>
+        <button class="btn-secondary" onclick="tutupRekapMandiri()">Kembali ke Menu Utama</button>
+      </div>
+
+      <div id="modalPanduan" class="modal-overlay">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3><i class="fa-solid fa-book-open"></i> Ketentuan & Jam Kerja</h3>
+            <button class="modal-close" onclick="tutupModalPanduan()">&times;</button>
+          </div>
+          <div id="isiPanduanJam" style="font-size: 12.5px; color: #475569; line-height: 1.6;"></div>
+          <button class="btn-secondary" onclick="tutupModalPanduan()">Mengerti</button>
+        </div>
+      </div>
+
+      <div id="infoBox"></div>
+    </div>
+    <div class="app-footer" id="appFooter">PRESIVO Enterprise</div>
+  </div>
+
+  <script>
+    let globalDataGuru = {}, globalConfig = {}, targetMenuTujuan = "";
+    let map, userMarker, officeCircle;
+    let currentLat = null, currentLng = null;
+    let mediaStream = null, capturedSelfieBase64 = null;
+
+    async function initApp() {
+      document.getElementById('appLogo').src = PRESIVO_CONFIG.LOGO_URL;
+      document.getElementById('appTitle').innerText = PRESIVO_CONFIG.APP_NAME;
+      document.getElementById('appSubtitle').innerText = PRESIVO_CONFIG.INSTANSI_NAMA;
+      document.getElementById('appFooter').innerText = PRESIVO_CONFIG.APP_NAME + " • " + PRESIVO_CONFIG.INSTANSI_NAMA;
+      document.getElementById('linkWhatsapp').href = `https://wa.me/${PRESIVO_CONFIG.WHATSAPP_ADMIN}?text=Assalamu'alaikum%20Admin%20${encodeURIComponent(PRESIVO_CONFIG.APP_NAME)},%20saya%20memerlukan%20bantuan%20terkait%20presensi.`;
+
+      mulaiJamRealtime();
+      initPeta(PRESIVO_CONFIG.DEFAULT_LAT, PRESIVO_CONFIG.DEFAULT_LNG, PRESIVO_CONFIG.DEFAULT_RADIUS);
+
+      try {
+        const res = await callPresivoAPI({ action: "getInitData" });
+        if (res.success) {
+          globalConfig = res.config || {};
+          if (globalConfig.namaInstansi) {
+            document.getElementById('appSubtitle').innerText = globalConfig.namaInstansi;
+            document.getElementById('appFooter').innerText = PRESIVO_CONFIG.APP_NAME + " • " + globalConfig.namaInstansi;
+          }
+          const latK = parseFloat(globalConfig.latKantor) || PRESIVO_CONFIG.DEFAULT_LAT;
+          const lngK = parseFloat(globalConfig.lngKantor) || PRESIVO_CONFIG.DEFAULT_LNG;
+          const radK = parseFloat(globalConfig.radiusMeter) || PRESIVO_CONFIG.DEFAULT_RADIUS;
+          updatePetaKantor(latK, lngK, radK);
+
+          renderDaftarGuru(res.guru);
+          refreshLokasiGPS();
+        }
+      } catch (err) {
+        tampilkanPesan("Gagal terhubung ke database: " + err.message, "error");
+      }
+    }
+
+    function initPeta(lat, lng, radius) {
+      map = L.map('map', { zoomControl: false }).setView([lat, lng], 17);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      officeCircle = L.circle([lat, lng], { color: '#059669', fillColor: '#10b981', fillOpacity: 0.2, radius: radius }).addTo(map);
+    }
+
+    function updatePetaKantor(lat, lng, radius) {
+      if (!map) return;
+      map.setView([lat, lng], 17);
+      officeCircle.setLatLng([lat, lng]);
+      officeCircle.setRadius(radius);
+    }
+
+    function hitungJarak(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    function refreshLokasiGPS() {
+      const statusEl = document.getElementById('gpsStatusText');
+      statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengunci koordinat GPS...';
+      navigator.geolocation.getCurrentPosition(pos => {
+        currentLat = pos.coords.latitude;
+        currentLng = pos.coords.longitude;
+        if (userMarker) userMarker.setLatLng([currentLat, currentLng]);
+        else userMarker = L.marker([currentLat, currentLng]).addTo(map).bindPopup("Posisi Anda");
+
+        const latK = parseFloat(globalConfig.latKantor) || PRESIVO_CONFIG.DEFAULT_LAT;
+        const lngK = parseFloat(globalConfig.lngKantor) || PRESIVO_CONFIG.DEFAULT_LNG;
+        const radK = parseFloat(globalConfig.radiusMeter) || PRESIVO_CONFIG.DEFAULT_RADIUS;
+        const jarak = Math.round(hitungJarak(currentLat, currentLng, latK, lngK));
+
+        if (jarak <= radK) {
+          statusEl.innerHTML = `<span class="badge-in"><i class="fa-solid fa-circle-check"></i> Dalam Radius (${jarak}m / ${radK}m)</span>`;
+        } else {
+          statusEl.innerHTML = `<span class="badge-out"><i class="fa-solid fa-triangle-exclamation"></i> Luar Radius (${jarak}m / Maks ${radK}m)</span>`;
+        }
+      }, err => {
+        statusEl.innerHTML = '<span class="badge-out"><i class="fa-solid fa-location-crosshairs"></i> GPS Tidak Aktif / Ditolak</span>';
+      }, { enableHighAccuracy: true, timeout: 8000 });
+    }
+
+    async function mulaiKamera() {
+      capturedSelfieBase64 = null;
+      document.getElementById('selfiePreview').style.display = 'none';
+      document.getElementById('btnUlangFoto').style.display = 'none';
+      const video = document.getElementById('videoSelfie');
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        video.srcObject = mediaStream;
+        video.style.display = 'block';
+        document.getElementById('btnBukaKamera').style.display = 'none';
+        document.getElementById('btnAmbilFoto').style.display = 'inline-flex';
+      } catch (e) {
+        alert("Izin kamera ditolak atau perangkat tidak memiliki kamera: " + e.message);
+      }
+    }
+
+    function ambilFotoSelfie() {
+      const video = document.getElementById('videoSelfie');
+      const canvas = document.getElementById('canvasWatermark');
+      const preview = document.getElementById('selfiePreview');
+
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      ctx.fillRect(0, canvas.height - 54, canvas.width, 54);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px sans-serif";
+      const waktuTeks = new Date().toLocaleString('id-ID');
+      const gpsTeks = currentLat ? `GPS: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}` : "GPS: -";
+      ctx.fillText(`PRESIVO • ${waktuTeks}`, 12, canvas.height - 30);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText(gpsTeks, 12, canvas.height - 10);
+
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+      capturedSelfieBase64 = dataUrl.split(',')[1];
+      preview.src = dataUrl;
+      preview.style.display = 'block';
+      video.style.display = 'none';
+
+      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+      document.getElementById('btnAmbilFoto').style.display = 'none';
+      document.getElementById('btnUlangFoto').style.display = 'inline-flex';
+    }
+
+    function cekTampilanBukti() {
+      const ket = document.getElementById('keteranganKhusus').value;
+      document.getElementById('boxUploadSurat').style.display = (ket === "Tepat Waktu") ? "none" : "block";
+    }
+
+    function mulaiJamRealtime() { updateClock(); setInterval(updateClock, 1000); }
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('liveDate').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      document.getElementById('liveTime').innerText = now.toTimeString().split(' ')[0];
+      updateJamKerjaBadge(now.getDay());
+      cekStatusNotifikasiHarian(now.getDay(), now.getHours(), now.getMinutes());
+    }
+
+    function updateJamKerjaBadge(h) {
+      const b = document.getElementById('teksJamKerja');
+      if (h === 0) { b.innerHTML = "<b>Libur (Minggu)</b>"; return; }
+      const jamM = globalConfig.jamMasukBatas || "06:40";
+      let jamP = globalConfig.jamPulangSeninKamis || "16:00";
+      if (h === 5) jamP = globalConfig.jamPulangJumat || "11:30";
+      else if (h === 6) jamP = globalConfig.jamPulangSabtu || "15:00";
+      const namaHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][h];
+      b.innerHTML = `<b>${jamM} - ${jamP} WIB</b> (${namaHari})`;
+    }
+
+    function cekStatusNotifikasiHarian(h, jam, m) {
+      const box = document.getElementById('notifBox'), text = document.getElementById('notifText'), id = getSelectedIdGuru();
+      if (!id) { box.className = "notification-box notif-info"; text.innerHTML = "Silakan pilih nama pegawai terlebih dahulu."; return; }
+      if (h === 0) { box.className = "notification-box notif-warning"; text.innerHTML = "🏖️ Hari ini Minggu (Libur)."; return; }
+
+      const today = new Date().toDateString();
+      if (localStorage.getItem('tanggal_absen_' + id) !== today) {
+        localStorage.removeItem('status_masuk_' + id);
+        localStorage.removeItem('status_pulang_' + id);
+        localStorage.setItem('tanggal_absen_' + id, today);
+      }
+      if (localStorage.getItem('status_masuk_' + id) && localStorage.getItem('status_pulang_' + id)) {
+        box.className = "notification-box notif-success";
+        text.innerHTML = "🎉 Absen Masuk dan Pulang hari ini telah selesai.";
+        return;
+      }
+
+      let jamPulangStr = globalConfig.jamPulangSeninKamis || "16:00";
+      if (h === 5) jamPulangStr = globalConfig.jamPulangJumat || "11:30";
+      else if (h === 6) jamPulangStr = globalConfig.jamPulangSabtu || "15:00";
+
+      const arrP = jamPulangStr.split(":");
+      const totalSekarang = (jam * 60) + m;
+      const totalPulang = (parseInt(arrP[0]) * 60) + parseInt(arrP[1]);
+
+      if (totalSekarang >= totalPulang) {
+        box.className = "notification-box notif-warning";
+        text.innerHTML = `⏰ <b>Waktu Perpulangan Tiba (${jamPulangStr} WIB):</b> Silakan lakukan Absen Pulang.`;
+      } else {
+        box.className = "notification-box notif-info";
+        const sisa = totalPulang - totalSekarang;
+        text.innerHTML = `💼 <b>Jam Dinas Berlangsung.</b> Jadwal pulang pukul ${jamPulangStr} WIB (${Math.floor(sisa/60)} jam ${sisa%60} menit lagi).`;
+      }
+    }
+
+    function renderDaftarGuru(data) {
+      const sel = document.getElementById('pilihanGuru');
+      sel.innerHTML = '<option value="">-- Pilih Nama Pegawai --</option>';
+      globalDataGuru = {};
+      data.forEach(item => {
+        globalDataGuru[item.id] = item;
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.text = `${item.nama} (${item.jabatan})`;
+        sel.appendChild(opt);
+      });
+      const cId = localStorage.getItem('mts_id_guru');
+      if (cId && globalDataGuru[cId]) {
+        sel.value = cId;
+        document.getElementById('namaGuruAktif').innerText = globalDataGuru[cId].nama;
+        document.getElementById('sectionPilihGuru').style.display = 'none';
+        document.getElementById('sectionGuruAktif').style.display = 'flex';
+      }
+    }
+
+    function simpanPilihanGuru() {
+      const id = document.getElementById('pilihanGuru').value;
+      if (id && globalDataGuru[id]) {
+        localStorage.setItem('mts_id_guru', id);
+        document.getElementById('namaGuruAktif').innerText = globalDataGuru[id].nama;
+        document.getElementById('sectionPilihGuru').style.display = 'none';
+        document.getElementById('sectionGuruAktif').style.display = 'flex';
+      }
+    }
+
+    function gantiAkun() {
+      localStorage.removeItem('mts_id_guru');
+      document.getElementById('sectionGuruAktif').style.display = 'none';
+      document.getElementById('sectionPilihGuru').style.display = 'block';
+      document.getElementById('pilihanGuru').value = '';
+    }
+
+    function getSelectedIdGuru() { return localStorage.getItem('mts_id_guru') || document.getElementById('pilihanGuru').value; }
+
+    async function kirimAbsensi(jenis) {
+      if (new Date().getDay() === 0) { tampilkanPesan("Hari Minggu libur.", "error"); return; }
+      const id = getSelectedIdGuru();
+      const ket = document.getElementById('keteranganKhusus').value;
+      const fileInput = document.getElementById('fileBukti');
+      if (!id) { tampilkanPesan("Silakan pilih nama pegawai terlebih dahulu.", "error"); return; }
+
+      if (globalConfig.wajibSelfie === "YA" && ket === "Tepat Waktu" && !capturedSelfieBase64) {
+        tampilkanPesan("Wajib mengambil foto selfie terlebih dahulu sebelum absen!", "error");
+        return;
+      }
+
+      setButtonsDisabled(true);
+      tampilkanPesan(`Mengirim data Absen ${jenis}...`, "success");
+
+      let fileInfo = null;
+      if (capturedSelfieBase64) {
+        fileInfo = { bytes: capturedSelfieBase64, mimeType: "image/jpeg", name: `Selfie_${id}_${jenis}_${Date.now()}.jpg` };
+      } else if (fileInput.files.length > 0) {
+        const f = fileInput.files[0];
+        const b64 = await toBase64(f);
+        fileInfo = { bytes: b64.split(',')[1], mimeType: f.type, name: f.name };
+      }
+
+      try {
+        const res = await callPresivoAPI({
+          action: "prosesAbsensi",
+          idGuru: id,
+          jenisAbsen: jenis,
+          fileInfo: fileInfo,
+          keterangan: ket,
+          lat: currentLat,
+          lng: currentLng
+        });
+
+        if (res.success) {
+          const info = globalDataGuru[id];
+          localStorage.setItem('tanggal_absen_' + id, new Date().toDateString());
+          if (jenis === "Masuk") {
+            localStorage.setItem('status_masuk_' + id, "true");
+            tampilkanPesan(`✅ <b>Absen Masuk Berhasil (${res.jam})!</b><br>Selamat bertugas, <b>${info.sapaan} ${info.nama}</b> (Status: ${res.status}).`, "success");
+          } else {
+            localStorage.setItem('status_pulang_' + id, "true");
+            tampilkanPesan(`🏁 <b>Absen Pulang Berhasil (${res.jam})!</b><br>Terima kasih atas dedikasi <b>${info.sapaan} ${info.nama}</b> hari ini.`, "success");
+          }
+          capturedSelfieBase64 = null;
+          document.getElementById('selfiePreview').style.display = 'none';
+          document.getElementById('btnUlangFoto').style.display = 'none';
+          document.getElementById('btnBukaKamera').style.display = 'inline-flex';
+          fileInput.value = '';
+        } else {
+          tampilkanPesan(res.message, "error");
+        }
+      } catch (err) {
+        tampilkanPesan("Terjadi kesalahan koneksi: " + err.message, "error");
+      } finally {
+        setButtonsDisabled(false);
+      }
+    }
+
+    function toBase64(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.readAsDataURL(file);
+        r.onload = () => resolve(r.result);
+        r.onerror = e => reject(e);
+      });
+    }
+
+    function setButtonsDisabled(state) {
+      document.getElementById('btnMasuk').disabled = state;
+      document.getElementById('btnPulang').disabled = state;
+    }
+
+    function tampilkanPesan(t, tip) {
+      const b = document.getElementById('infoBox');
+      b.innerHTML = t; b.className = tip; b.style.display = 'block';
+    }
+
+    function bukaModalPin(menu) {
+      if (!getSelectedIdGuru()) { alert("Pilih nama pegawai terlebih dahulu!"); return; }
+      targetMenuTujuan = menu;
+      document.getElementById('modalPinDiv').style.display = 'block';
+    }
+    function tutupModalPin() { document.getElementById('modalPinDiv').style.display = 'none'; document.getElementById('pinRekap').value = ''; }
+
+    async function verifikasiPinDanBukaMenu() {
+      const id = getSelectedIdGuru(), pin = document.getElementById('pinRekap').value;
+      const res = await callPresivoAPI({ action: "verifikasiPin", idGuru: id, pin: pin });
+      if (res.success) {
+        const menu = targetMenuTujuan;
+        tutupModalPin();
+        if (menu === 'riwayat') muatRekapMandiriData(id);
+        else bukaMenuRekapBulananAktif();
+      } else {
+        alert("PIN Keamanan salah!");
+      }
+    }
+
+    async function muatRekapMandiriData(id) {
+      document.getElementById('formAbsenDiv').style.display = 'none';
+      document.getElementById('rekapMandiriDiv').style.display = 'block';
+      const con = document.getElementById('tabelRiwayatContainer');
+      con.innerHTML = "Memuat data...";
+      const res = await callPresivoAPI({ action: "getRekapMandiri", idGuru: id });
+      if (!res.data || !res.data.length) { con.innerHTML = "<p>Belum ada riwayat kehadiran bulan ini.</p>"; return; }
+      let h = '<table><thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Bobot</th></tr></thead><tbody>';
+      res.data.forEach(r => {
+        h += `<tr><td>${r.tanggal}</td><td>${r.jamMasuk}<br><small>${r.statusMasuk}</small></td><td>${r.jamPulang}<br><small>${r.statusPulang}</small></td><td><b>${r.bobot}</b></td></tr>`;
+      });
+      con.innerHTML = h + '</tbody></table>';
+    }
+    function tutupRekapMandiri() { document.getElementById('rekapMandiriDiv').style.display = 'none'; document.getElementById('formAbsenDiv').style.display = 'block'; }
+
+    function bukaMenuRekapBulananAktif() {
+      document.getElementById('formAbsenDiv').style.display = 'none';
+      document.getElementById('rekapBulananDiv').style.display = 'block';
+      const d = new Date();
+      document.getElementById('pilihBulanRekap').value = d.getMonth() + 1;
+      document.getElementById('pilihTahunRekap').value = d.getFullYear();
+      muatDataRekapBulanan();
+    }
+
+    async function muatDataRekapBulanan() {
+      const id = getSelectedIdGuru(), nama = globalDataGuru[id] ? globalDataGuru[id].nama : "";
+      const b = document.getElementById('pilihBulanRekap').value, t = document.getElementById('pilihTahunRekap').value;
+      const con = document.getElementById('tabelRekapBulananContainer');
+      con.innerHTML = "Memuat rekap...";
+      const res = await callPresivoAPI({ action: "getRekapHarianPegawai", namaPegawai: nama, bulan: b, tahun: t });
+      if (!res.data || !res.data.length) { con.innerHTML = "<p>Tidak ada data pada bulan ini.</p>"; return; }
+      let h = '<div style="max-height:260px; overflow-y:auto;"><table><thead><tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Bobot</th></tr></thead><tbody>';
+      res.data.forEach(r => {
+        h += `<tr><td>${r.tanggal}</td><td>${r.jamMasuk} (${r.statusMasuk})</td><td>${r.jamPulang} (${r.statusPulang})</td><td><b>${r.bobot}</b></td></tr>`;
+      });
+      con.innerHTML = h + '</tbody></table></div>';
+    }
+    function tutupRekapBulanan() { document.getElementById('rekapBulananDiv').style.display = 'none'; document.getElementById('formAbsenDiv').style.display = 'block'; }
+
+    function bukaModalPanduan() {
+      document.getElementById('modalPanduan').style.display = 'flex';
+      const c = globalConfig;
+      document.getElementById('isiPanduanJam').innerHTML = `
+        <p><b>1. Geofencing GPS:</b><br>Wajib berada di dalam radius <b>${c.radiusMeter || 150} meter</b> dari titik koordinat lokasi.</p>
+        <p><b>2. Jadwal Kerja:</b><br>• Batas Masuk: ${c.jamMasukBatas || "06:40"} WIB<br>• Pulang Sen-Kam: ${c.jamPulangSeninKamis || "16:00"} WIB<br>• Pulang Jumat: ${c.jamPulangJumat || "11:30"} WIB<br>• Pulang Sabtu: ${c.jamPulangSabtu || "15:00"} WIB</p>
+        <p><b>3. Bobot Poin:</b><br>• Normal: ${c.bobotHadirNormal ?? 1} | Terlambat/Parsial: ${c.bobotTerlambatParsial ?? 0.5} | Izin/Dinas: ${c.bobotTugasLuarIzin ?? 0}</p>
+      `;
+    }
+    function tutupModalPanduan() { document.getElementById('modalPanduan').style.display = 'none'; }
+  </script>
+</body>
+</html>

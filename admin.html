@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel Admin Eksekutif - PRESIVO</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="config.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #0f172a; color: #334155; margin: 0; padding: 20px; display: flex; justify-content: center; }
+    .main-container { width: 100%; max-width: 1100px; display: flex; flex-direction: column; gap: 18px; }
+
+    #loginOverlay {
+      position: fixed; inset: 0; background: #060913; z-index: 2000; display: flex; justify-content: center; align-items: center; padding: 20px;
+    }
+    .login-box { background: white; padding: 32px; border-radius: 24px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 25px 60px rgba(0,0,0,0.5); }
+
+    .admin-header { background: #ffffff; border-radius: 20px; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .admin-title h2 { margin: 0; font-size: 18px; color: #0f172a; }
+    .admin-title p { margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 700; text-transform: uppercase; }
+
+    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn { background: #f1f5f9; color: #475569; border: none; padding: 9px 14px; border-radius: 12px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .tab-btn.active { background: #2563eb; color: white; box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+
+    .card { background: #ffffff; border-radius: 22px; padding: 24px; box-shadow: 0 15px 35px rgba(0,0,0,0.2); display: none; }
+    .card.active-card { display: block; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; }
+    .stat-box span { font-size: 11.5px; font-weight: 700; color: #64748b; text-transform: uppercase; }
+    .stat-box h4 { margin: 6px 0 0 0; font-size: 24px; font-weight: 800; color: #0f172a; }
+
+    h3 { font-size: 14.5px; color: #2563eb; margin-top: 0; margin-bottom: 14px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 650px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-weight: 700; font-size: 12px; margin-bottom: 5px; color: #475569; }
+    input, select { width: 100%; padding: 10px 13px; border: 1.5px solid #cbd5e1; border-radius: 11px; font-size: 13px; font-family: inherit; background: #f8fafc; }
+
+    .btn-action { background: #2563eb; color: white; border: none; padding: 11px 16px; border-radius: 11px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-green { background: #059669; }
+    .btn-red { background: #dc2626; padding: 6px 10px; font-size: 11px; }
+    .btn-amber { background: #d97706; padding: 6px 10px; font-size: 11px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 9px; text-align: center; }
+    th { background: #0f172a; color: white; font-weight: 600; }
+    tr:nth-child(even) { background: #f8fafc; }
+    .table-responsive { max-height: 440px; overflow-y: auto; }
+
+    .print-header { display: none; text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 10px; }
+    @media print {
+      body { background: white; padding: 0; }
+      .admin-header, .nav-tabs, button, .filter-section, #loginOverlay { display: none !important; }
+      .card { box-shadow: none; padding: 0; display: block !important; }
+      .card:not(.active-card) { display: none !important; }
+      .print-header { display: block !important; }
+      .table-responsive { max-height: none; overflow: visible; }
+    }
+  </style>
+</head>
+<body onload="cekSesiAdmin()">
+
+  <div id="loginOverlay">
+    <div class="login-box">
+      <h2 style="margin:0 0 6px 0; color:#0f172a;">Panel Admin PRESIVO</h2>
+      <p style="font-size:12px; color:#64748b; margin-bottom:18px;">Masukkan kata sandi administrator sistem</p>
+      <div class="form-group">
+        <input type="password" id="inputPassAdmin" placeholder="Password Admin (Default: admin123)" onkeyup="if(event.key==='Enter') loginAdmin()">
+      </div>
+      <button class="btn-action" style="width:100%;" onclick="loginAdmin()"><i class="fa-solid fa-right-to-bracket"></i> Masuk Dashboard</button>
+      <p id="loginMsg" style="color:#dc2626; font-size:12px; margin-top:10px; font-weight:600;"></p>
+      <a href="index.html" style="display:block; margin-top:14px; font-size:12px; color:#2563eb; text-decoration:none;">← Kembali ke Halaman Absensi</a>
+    </div>
+  </div>
+
+  <div class="main-container">
+    <div class="admin-header">
+      <div class="admin-title">
+        <h2>Panel Admin Eksekutif PRESIVO</h2>
+        <p id="headerInstansi">Memuat Instansi...</p>
+      </div>
+      <div class="nav-tabs">
+        <button class="tab-btn active" onclick="gantiTab('dashboard', this)"><i class="fa-solid fa-chart-line"></i> Ringkasan</button>
+        <button class="tab-btn" onclick="gantiTab('harian', this)"><i class="fa-solid fa-calendar-day"></i> Log Harian</button>
+        <button class="tab-btn" onclick="gantiTab('bulanan', this)"><i class="fa-solid fa-trophy"></i> Rekap Poin</button>
+        <button class="tab-btn" onclick="gantiTab('pegawai', this)"><i class="fa-solid fa-users-gear"></i> Data Pegawai</button>
+        <button class="tab-btn" onclick="gantiTab('setting', this)"><i class="fa-solid fa-sliders"></i> Pengaturan</button>
+        <button class="tab-btn" style="background:#fee2e2; color:#b91c1c;" onclick="logoutAdmin()"><i class="fa-solid fa-power-off"></i></button>
+      </div>
+    </div>
+
+    <div id="tabDashboard" class="card active-card">
+      <h3>📊 Statistik Kehadiran Bulan Berjalan</h3>
+      <div class="stats-grid">
+        <div class="stat-box"><span>Total Pegawai Terdaftar</span><h4 id="statTotalGuru">0</h4></div>
+        <div class="stat-box"><span>Total Log Presensi Bulan Ini</span><h4 id="statTotalLog">0</h4></div>
+        <div class="stat-box"><span>Presensi Tepat Waktu</span><h4 id="statTepatWaktu" style="color:#059669;">0</h4></div>
+        <div class="stat-box"><span>Terlambat / Parsial</span><h4 id="statTerlambat" style="color:#d97706;">0</h4></div>
+      </div>
+      <div style="max-width: 420px; margin: 10px auto;">
+        <canvas id="chartKehadiran"></canvas>
+      </div>
+    </div>
+
+    <div id="tabHarian" class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <h3 style="margin:0; border:none;">📅 Laporan Log Kehadiran Harian</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-action btn-green" onclick="exportCSV('harian')"><i class="fa-solid fa-file-excel"></i> Export CSV</button>
+          <button class="btn-action" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak PDF</button>
+        </div>
+      </div>
+      <div class="print-header">
+        <h2 class="namaInstansiPrint"></h2>
+        <p>LAPORAN REKAPITULASI ABSENSI HARIAN PEGAWAI</p>
+        <p id="labelPeriodeHarian" style="font-size:11px;"></p>
+      </div>
+      <div class="filter-section" style="display:flex; gap:10px; background:#f8fafc; padding:12px; border-radius:14px; margin-bottom:12px;">
+        <select id="pilihBulanHarian"></select>
+        <select id="pilihTahunHarian" style="width:120px;"><option value="2026">2026</option><option value="2027">2027</option><option value="2025">2025</option></select>
+        <button class="btn-action" onclick="muatDataHarian()">Tampilkan</button>
+      </div>
+      <div class="table-responsive" id="tabelHarianContainer">Memuat data...</div>
+    </div>
+
+    <div id="tabBulanan" class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <h3 style="margin:0; border:none;">🏆 Rekapitulasi Akumulasi Poin Bulanan</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-action btn-green" onclick="exportCSV('bulanan')"><i class="fa-solid fa-file-excel"></i> Export CSV</button>
+          <button class="btn-action" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak PDF</button>
+        </div>
+      </div>
+      <div class="print-header">
+        <h2 class="namaInstansiPrint"></h2>
+        <p>LAPORAN AKUMULASI POIN KEHADIRAN PEGAWAI</p>
+        <p id="labelPeriodeBulanan" style="font-size:11px;"></p>
+      </div>
+      <div class="filter-section" style="display:flex; gap:10px; background:#f8fafc; padding:12px; border-radius:14px; margin-bottom:12px;">
+        <select id="pilihBulanBulanan"></select>
+        <select id="pilihTahunBulanan" style="width:120px;"><option value="2026">2026</option><option value="2027">2027</option><option value="2025">2025</option></select>
+        <button class="btn-action" onclick="muatDataBulanan()">Tampilkan</button>
+      </div>
+      <div class="table-responsive" id="tabelBulananContainer">Memuat data...</div>
+    </div>
+
+    <div id="tabPegawai" class="card">
+      <h3>👥 Manajemen Data Pegawai & PIN Keamanan</h3>
+      <div style="background:#f8fafc; padding:16px; border-radius:16px; border:1px solid #e2e8f0; margin-bottom:16px;">
+        <div class="grid-3">
+          <div class="form-group"><label>ID Pegawai / NIP</label><input type="text" id="pegId" placeholder="Misal: G002"></div>
+          <div class="form-group"><label>Nama Lengkap & Gelar</label><input type="text" id="pegNama" placeholder="Misal: Budi Santoso, S.Pd"></div>
+          <div class="form-group"><label>Jabatan / Mapel</label><input type="text" id="pegJabatan" placeholder="Misal: Guru Matematika"></div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group"><label>Sapaan</label><select id="pegSapaan"><option value="Bapak">Bapak</option><option value="Ibu">Ibu</option></select></div>
+          <div class="form-group"><label>PIN Keamanan (4-6 Digit)</label><input type="text" id="pegPin" value="1234"></div>
+        </div>
+        <button class="btn-action btn-green" onclick="simpanPegawai()"><i class="fa-solid fa-user-plus"></i> Simpan / Update Pegawai</button>
+      </div>
+      <div class="table-responsive" id="tabelPegawaiContainer">Memuat daftar pegawai...</div>
+    </div>
+
+    <div id="tabSetting" class="card">
+      <h3>🏢 Identitas Instansi & Koordinat Geofencing</h3>
+      <div class="grid-2">
+        <div class="form-group"><label>Nama Sekolah / Instansi</label><input type="text" id="namaInstansi"></div>
+        <div class="form-group"><label>Wajib Selfie Kamera Live?</label><select id="wajibSelfie"><option value="YA">YA (Wajib Swafoto)</option><option value="TIDAK">TIDAK (Opsional)</option></select></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label>Latitude Pusat</label><input type="text" id="latKantor"></div>
+        <div class="form-group"><label>Longitude Pusat</label><input type="text" id="lngKantor"></div>
+        <div class="form-group"><label>Radius Maksimal (Meter)</label><input type="number" id="radiusMeter"></div>
+      </div>
+      <button type="button" class="btn-action" style="background:#0f172a; margin-bottom:16px;" onclick="ambilKoordinatSaatIni()">
+        <i class="fa-solid fa-location-crosshairs"></i> Gunakan Lokasi GPS Saya Sekarang sebagai Titik Pusat
+      </button>
+
+      <h3>🕒 Pengaturan Jam Kerja & Bobot Poin</h3>
+      <div class="grid-2">
+        <div class="form-group"><label>Batas Jam Masuk</label><input type="text" id="jamMasukBatas"></div>
+        <div class="form-group"><label>Jam Pulang (Senin - Kamis)</label><input type="text" id="jamPulangSeninKamis"></div>
+        <div class="form-group"><label>Jam Pulang (Jumat)</label><input type="text" id="jamPulangJumat"></div>
+        <div class="form-group"><label>Jam Pulang (Sabtu)</label><input type="text" id="jamPulangSabtu"></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label>Bobot Hadir Normal</label><input type="number" step="0.1" id="bobotHadirNormal"></div>
+        <div class="form-group"><label>Bobot Terlambat / Parsial</label><input type="number" step="0.1" id="bobotTerlambatParsial"></div>
+        <div class="form-group"><label>Bobot Tugas Luar / Izin</label><input type="number" step="0.1" id="bobotTugasLuarIzin"></div>
+      </div>
+      <div class="form-group" style="max-width:300px;">
+        <label>Ubah Password Login Admin</label>
+        <input type="text" id="adminPassword" placeholder="Kosongkan jika tidak diubah">
+      </div>
+      <button class="btn-action" style="width:100%;" onclick="simpanConfig()"><i class="fa-solid fa-floppy-disk"></i> Simpan Semua Pengaturan</button>
+      <div id="statusMsg" style="margin-top:10px; font-weight:700; text-align:center;"></div>
+    </div>
+  </div>
+
+  <script>
+    const namaBulanArr = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    let cacheHarian = [], cacheBulanan = [], chartInstance = null;
+
+    function cekSesiAdmin() {
+      isiDropdownBulan();
+      if (sessionStorage.getItem("presivo_admin_auth") === "true") {
+        document.getElementById("loginOverlay").style.display = "none";
+        initAdmin();
+      }
+    }
+
+    async function loginAdmin() {
+      const pass = document.getElementById("inputPassAdmin").value;
+      const msg = document.getElementById("loginMsg");
+      msg.innerText = "Memverifikasi...";
+      try {
+        const res = await callPresivoAPI({ action: "loginAdmin", password: pass });
+        if (res.success) {
+          sessionStorage.setItem("presivo_admin_auth", "true");
+          document.getElementById("loginOverlay").style.display = "none";
+          initAdmin();
+        } else {
+          msg.innerText = res.message;
+        }
+      } catch (e) {
+        msg.innerText = "Gagal terhubung ke server.";
+      }
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem("presivo_admin_auth");
+      location.reload();
+    }
+
+    function isiDropdownBulan() {
+      const d = new Date(), bNow = d.getMonth() + 1, tNow = d.getFullYear();
+      ['pilihBulanHarian', 'pilihBulanBulanan'].forEach(id => {
+        const el = document.getElementById(id);
+        el.innerHTML = namaBulanArr.map((nama, idx) => `<option value="${idx+1}" ${(idx+1)===bNow?'selected':''}>${nama}</option>`).join('');
+      });
+      document.getElementById('pilihTahunHarian').value = tNow;
+      document.getElementById('pilihTahunBulanan').value = tNow;
+    }
+
+    async function initAdmin() {
+      await muatPengaturan();
+      await muatDaftarPegawai();
+      await muatDataHarian();
+      await muatDataBulanan();
+    }
+
+    function gantiTab(tabName, btn) {
+      document.querySelectorAll('.card').forEach(c => c.classList.remove('active-card'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const mapTab = { dashboard: 'tabDashboard', harian: 'tabHarian', bulanan: 'tabBulanan', pegawai: 'tabPegawai', setting: 'tabSetting' };
+      document.getElementById(mapTab[tabName]).classList.add('active-card');
+      btn.classList.add('active');
+    }
+
+    async function muatPengaturan() {
+      const res = await callPresivoAPI({ action: "getInitData" });
+      if (!res.success) return;
+      const cfg = res.config;
+      document.getElementById('headerInstansi').innerText = cfg.namaInstansi || PRESIVO_CONFIG.INSTANSI_NAMA;
+      document.querySelectorAll('.namaInstansiPrint').forEach(el => el.innerText = (cfg.namaInstansi || PRESIVO_CONFIG.INSTANSI_NAMA).toUpperCase());
+
+      document.getElementById('namaInstansi').value = cfg.namaInstansi || "";
+      document.getElementById('wajibSelfie').value = cfg.wajibSelfie || "YA";
+      document.getElementById('latKantor').value = cfg.latKantor || PRESIVO_CONFIG.DEFAULT_LAT;
+      document.getElementById('lngKantor').value = cfg.lngKantor || PRESIVO_CONFIG.DEFAULT_LNG;
+      document.getElementById('radiusMeter').value = cfg.radiusMeter || 150;
+      document.getElementById('jamMasukBatas').value = cfg.jamMasukBatas || "06:40";
+      document.getElementById('jamPulangSeninKamis').value = cfg.jamPulangSeninKamis || "16:00";
+      document.getElementById('jamPulangJumat').value = cfg.jamPulangJumat || "11:30";
+      document.getElementById('jamPulangSabtu').value = cfg.jamPulangSabtu || "15:00";
+      document.getElementById('bobotHadirNormal').value = cfg.bobotHadirNormal ?? 1;
+      document.getElementById('bobotTerlambatParsial').value = cfg.bobotTerlambatParsial ?? 0.5;
+      document.getElementById('bobotTugasLuarIzin').value = cfg.bobotTugasLuarIzin ?? 0;
+    }
+
+    function ambilKoordinatSaatIni() {
+      navigator.geolocation.getCurrentPosition(pos => {
+        document.getElementById('latKantor').value = pos.coords.latitude;
+        document.getElementById('lngKantor').value = pos.coords.longitude;
+        alert("Koordinat GPS saat ini berhasil diambil!");
+      }, () => alert("Gagal membaca GPS perangkat."));
+    }
+
+    async function simpanConfig() {
+      const config = {
+        namaInstansi: document.getElementById('namaInstansi').value,
+        wajibSelfie: document.getElementById('wajibSelfie').value,
+        latKantor: document.getElementById('latKantor').value,
+        lngKantor: document.getElementById('lngKantor').value,
+        radiusMeter: document.getElementById('radiusMeter').value,
+        jamMasukBatas: document.getElementById('jamMasukBatas').value,
+        jamPulangSeninKamis: document.getElementById('jamPulangSeninKamis').value,
+        jamPulangJumat: document.getElementById('jamPulangJumat').value,
+        jamPulangSabtu: document.getElementById('jamPulangSabtu').value,
+        bobotHadirNormal: document.getElementById('bobotHadirNormal').value,
+        bobotTerlambatParsial: document.getElementById('bobotTerlambatParsial').value,
+        bobotTugasLuarIzin: document.getElementById('bobotTugasLuarIzin').value
+      };
+      const newPass = document.getElementById('adminPassword').value;
+      if (newPass) config.adminPassword = newPass;
+
+      const res = await callPresivoAPI({ action: "simpanPengaturan", config: config });
+      if (res.success) {
+        const msg = document.getElementById('statusMsg');
+        msg.style.color = "#059669";
+        msg.innerText = "✅ Pengaturan berhasil diperbarui!";
+        muatPengaturan();
+      }
+    }
+
+    async function muatDataHarian() {
+      const b = document.getElementById('pilihBulanHarian').value;
+      const t = document.getElementById('pilihTahunHarian').value;
+      document.getElementById('labelPeriodeHarian').innerText = `Periode: ${namaBulanArr[b-1]} ${t}`;
+      const res = await callPresivoAPI({ action: "getSemuaAbsensiAdmin", bulan: b, tahun: t });
+      cacheHarian = res.data || [];
+
+      updateStatistikDashboard(cacheHarian);
+
+      if (!cacheHarian.length) {
+        document.getElementById('tabelHarianContainer').innerHTML = "<p style='text-align:center;'>Belum ada data absensi.</p>";
+        return;
+      }
+      let h = '<table><thead><tr><th>Tanggal</th><th>Nama Pegawai</th><th>Masuk</th><th>Pulang</th><th>Bobot</th><th>Ket</th><th>Bukti</th></tr></thead><tbody>';
+      cacheHarian.forEach(r => {
+        const link = r.bukti !== "-" ? `<a href="${r.bukti}" target="_blank">Foto/File</a>` : '-';
+        h += `<tr><td>${r.tanggal}</td><td style="text-align:left; font-weight:600;">${r.nama}</td><td>${r.jamMasuk} (${r.statusMasuk})</td><td>${r.jamPulang} (${r.statusPulang})</td><td><b>${r.bobot}</b></td><td>${r.keterangan}</td><td>${link}</td></tr>`;
+      });
+      document.getElementById('tabelHarianContainer').innerHTML = h + '</tbody></table>';
+    }
+
+    async function muatDataBulanan() {
+      const b = document.getElementById('pilihBulanBulanan').value;
+      const t = document.getElementById('pilihTahunBulanan').value;
+      document.getElementById('labelPeriodeBulanan').innerText = `Periode: ${namaBulanArr[b-1]} ${t}`;
+      const res = await callPresivoAPI({ action: "getRekapBulananAdmin", bulan: b, tahun: t });
+      cacheBulanan = res.data || [];
+
+      if (!cacheBulanan.length) {
+        document.getElementById('tabelBulananContainer').innerHTML = "<p style='text-align:center;'>Tidak ada rekap bulanan.</p>";
+        return;
+      }
+      let h = '<table><thead><tr><th>ID</th><th>Nama Pegawai</th><th>Jabatan</th><th>Hadir Penuh</th><th>Parsial</th><th>Izin/Dinas</th><th>Total Poin</th></tr></thead><tbody>';
+      cacheBulanan.forEach(r => {
+        h += `<tr><td>${r.id}</td><td style="text-align:left; font-weight:600;">${r.nama}</td><td>${r.jabatan}</td><td>${r.poin1}</td><td>${r.poin05}</td><td>${r.poin0}</td><td><b style="color:#2563eb; font-size:13px;">${r.totalPoin}</b></td></tr>`;
+      });
+      document.getElementById('tabelBulananContainer').innerHTML = h + '</tbody></table>';
+    }
+
+    function updateStatistikDashboard(logs) {
+      document.getElementById('statTotalLog').innerText = logs.length;
+      const tepat = logs.filter(l => l.statusMasuk === "Sesuai").length;
+      const telat = logs.filter(l => l.statusMasuk === "Terlambat").length;
+      const izin = logs.filter(l => l.keterangan !== "Tepat Waktu").length;
+
+      document.getElementById('statTepatWaktu').innerText = tepat;
+      document.getElementById('statTerlambat').innerText = telat;
+
+      const ctx = document.getElementById('chartKehadiran').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Tepat Waktu', 'Terlambat', 'Izin / Tugas Luar'],
+          datasets: [{ data: [tepat, telat, izin], backgroundColor: ['#059669', '#d97706', '#2563eb'] }]
+        }
+      });
+    }
+
+    async function muatDaftarPegawai() {
+      const res = await callPresivoAPI({ action: "getDaftarGuruAdmin" });
+      const list = res.data || [];
+      document.getElementById('statTotalGuru').innerText = list.length;
+      let h = '<table><thead><tr><th>ID</th><th>Nama Lengkap</th><th>Jabatan</th><th>Sapaan</th><th>PIN</th><th>Aksi</th></tr></thead><tbody>';
+      list.forEach(p => {
+        h += `<tr><td><b>${p.id}</b></td><td style="text-align:left;">${p.nama}</td><td>${p.jabatan}</td><td>${p.sapaan}</td><td>${p.pin}</td>
+        <td>
+          <button class="btn-action btn-amber" onclick='editPegawai(${JSON.stringify(p)})'>Edit</button>
+          <button class="btn-action btn-red" onclick="hapusPegawai('${p.id}')">Hapus</button>
+        </td></tr>`;
+      });
+      document.getElementById('tabelPegawaiContainer').innerHTML = h + '</tbody></table>';
+    }
+
+    function editPegawai(p) {
+      document.getElementById('pegId').value = p.id;
+      document.getElementById('pegNama').value = p.nama;
+      document.getElementById('pegJabatan').value = p.jabatan;
+      document.getElementById('pegSapaan').value = p.sapaan;
+      document.getElementById('pegPin').value = p.pin;
+    }
+
+    async function simpanPegawai() {
+      const p = {
+        id: document.getElementById('pegId').value.trim(),
+        nama: document.getElementById('pegNama').value.trim(),
+        jabatan: document.getElementById('pegJabatan').value.trim() || "Pegawai",
+        sapaan: document.getElementById('pegSapaan').value,
+        pin: document.getElementById('pegPin').value.trim() || "1234"
+      };
+      if (!p.id || !p.nama) { alert("ID dan Nama wajib diisi!"); return; }
+      const res = await callPresivoAPI({ action: "simpanGuruAdmin", pegawai: p });
+      if (res.success) {
+        alert(res.message);
+        document.getElementById('pegId').value = "";
+        document.getElementById('pegNama').value = "";
+        document.getElementById('pegJabatan').value = "";
+        muatDaftarPegawai();
+      }
+    }
+
+    async function hapusPegawai(id) {
+      if (!confirm(`Hapus pegawai dengan ID ${id}?`)) return;
+      const res = await callPresivoAPI({ action: "hapusGuruAdmin", idGuru: id });
+      if (res.success) muatDaftarPegawai();
+    }
+
+    function exportCSV(tipe) {
+      let rows = [];
+      if (tipe === 'harian') {
+        rows.push(["Tanggal", "ID", "Nama Pegawai", "Jam Masuk", "Status Masuk", "Jam Pulang", "Status Pulang", "Bobot", "Keterangan", "Bukti"]);
+        cacheHarian.forEach(r => rows.push([r.tanggal, r.idPegawai, `"${r.nama}"`, r.jamMasuk, r.statusMasuk, r.jamPulang, r.statusPulang, r.bobot, r.keterangan, r.bukti]));
+      } else {
+        rows.push(["ID", "Nama Pegawai", "Jabatan", "Hadir Penuh", "Parsial", "Izin/Dinas", "Total Poin"]);
+        cacheBulanan.forEach(r => rows.push([r.id, `"${r.nama}"`, `"${r.jabatan}"`, r.poin1, r.poin05, r.poin0, r.totalPoin]));
+      }
+      const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("
+");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", `PRESIVO_Laporan_${tipe}_${Date.now()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
