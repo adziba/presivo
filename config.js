@@ -4,7 +4,7 @@
 
 const PRESIVO_CONFIG = {
   // 1. URL Web App Google Apps Script Anda
-  API_URL: "https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT_ANDA/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbyD0cjvZ1h-KaTfMBt2qI4z1Mp7SFqqcoG4_dvlkomm7RqHMS0avLMfhwl5y-jU8iPgmg/exec",
 
   // 2. Kunci Keamanan (Harus sama persis dengan API_SECRET_KEY di Code.gs)
   API_KEY: "PRESIVO_PRO_2026_KEY",
